@@ -433,3 +433,12 @@ html[data-theme=white] .slides figure:not(.in){box-shadow:0 0 0 1px var(--line)}
 
 .daynight{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;font-size:16px;line-height:1;border-radius:50%}
 @media (max-width:760px){.daynight{margin-left:6px;width:30px;height:30px}}
+
+/* public build: Stanford's PDF embedded in the left pane */
+.resume.noimg{grid-template-columns:1fr}
+.pdfpane.web{display:flex;flex-direction:column}
+.pdfpane.web iframe{flex:1;width:100%;border:0;background:var(--pdf)}
+.pdfout{font-family:var(--sans);font-size:12px;color:var(--mut);text-align:center;padding:6px 10px;text-decoration:none;border-top:1px solid var(--line);background:var(--paper)}
+.pdfout:hover{color:var(--acc)}
+.reader.textonly .pdfpane.web{display:none}
+@media (max-width:760px){.pdfpane.web{display:none}}

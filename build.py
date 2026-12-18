@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build site/ from the Chinese guides plus the official slides and the CS 329Z community wiki.
 
-Usage: python3 build.py
+Usage: python3 build.py          # site/: full local site with slides
+       python3 build.py --web    # also dist/: public site without slide files
 
 Needs pandoc and poppler (pdftoppm, pdftotext) on PATH, plus git and network on the first run:
 - slides are downloaded from the official course site into slides/ (not committed; Stanford owns them)
@@ -303,7 +304,21 @@ def main():
           f"{sum(len(t['secs']) for t in terms)} term-section links")
     for p in problems:
         print("WARN", p)
+    if "--web" in sys.argv:
+        web_dist()
     return 1 if problems else 0
+
+
+def web_dist():
+    """dist/: the public site. No slide images, PDFs or slide text; the reader embeds Stanford's PDF."""
+    dist = HERE / "dist"
+    shutil.rmtree(dist, ignore_errors=True)
+    shutil.copytree(SITE, dist, ignore=shutil.ignore_patterns("img", "slides", "slidetext.js", "_*"))
+    data = dist / "data.js"
+    data.write_text("window.WEB=true;" + data.read_text())
+    (dist / ".nojekyll").write_text("")
+    size = sum(f.stat().st_size for f in dist.rglob("*") if f.is_file())
+    print(f"web build -> {dist} ({size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,10 @@ const readSet = () => new Set(store.get("read", []));
 const notesAll = () => store.get("notes", []);
 const termByK = Object.fromEntries(T.map(t => [t.k, t]));
 const termLectures = t => { const m = new Map(); for (const [n, s, c] of t.secs) { if (!m.has(n)) m.set(n, { n, first: s, c: 0, secs: 0 }); const e = m.get(n); e.c += c; e.secs++; } for (const n of t.wiki?.lecs || []) if (!m.has(n)) m.set(n, { n, first: 0, c: 0, secs: 0 }); return [...m.values()].sort((a, b) => a.n.localeCompare(b.n)); };
+// WEB: the public build serves no slide files; the left pane embeds Stanford's own PDF instead
+const WEB = !!window.WEB;
+const pdfUrl = n => WEB ? `https://web.stanford.edu/class/cs329z/slides/lecture${n}.pdf` : `slides/lecture${n}.pdf`;
+const narrow = () => matchMedia("(max-width:760px)").matches;
 function closePops() { $$(".pop,.selbtn").forEach(e => e.remove()); }
 function pop(html, x, y, cls = "") {
   closePops();
@@ -57,8 +61,8 @@ function home() {
   let h = sitenav("home") + `<div class="page home">
   <h1>CS 329Z 中文陪讀</h1>
   <p class="sub">Stanford CS 329Z（Engineering AI Agents）的 ${L.length} 個 Lecture。左邊是官方投影片，右邊是中文導讀，往下讀時投影片會跟著翻到對應頁。</p>
-  <a class="resume" href="#/l/${next.n}${sec ? `?s=${last.sec}` : ""}">
-    <img src="img/lecture${next.n}/p-${thumb}.jpg" alt="Lecture ${lnum(next.n)} 投影片 ${thumb}" width="1400" height="788">
+  <a class="resume${WEB ? " noimg" : ""}" href="#/l/${next.n}${sec ? `?s=${last.sec}` : ""}">
+    ${WEB ? "" : `<img src="img/lecture${next.n}/p-${thumb}.jpg" alt="Lecture ${lnum(next.n)} 投影片 ${thumb}" width="1400" height="788">`}
     <div><div class="kicker">${resume ? "繼續讀" : read.size ? "下一個" : "從這裡開始"} · Lecture ${lnum(next.n)}${sec ? ` · ${esc(sec.title)}` : ""}</div>
       <h2>${esc(short(next))}</h2><p>${esc(next.takeaway)}</p>
       <span class="go">${resume ? "繼續讀" : "開始讀"} →</span></div></a>
@@ -137,14 +141,14 @@ function reader(n, q) {
   const i = L.indexOf(l), prev = L[i - 1], next = L[i + 1], read = readSet();
   const textonly = store.get("textonly", false);
   app.innerHTML = `<div class="reader ${textonly ? "textonly" : ""}" style="--split:${store.get("split", 58)}%">
-  <div class="pdfpane"><div class="slides" id="pdf">${Array.from({ length: l.pages }, (_, k) => `<figure data-p="${k + 1}"><img loading="lazy" src="img/lecture${l.n}/p-${k + 1}.jpg" alt="投影片 ${k + 1}"><figcaption>${k + 1}</figcaption></figure>`).join("")}</div></div>
+  ${WEB ? `<div class="pdfpane web"><iframe id="pdfv" title="Stanford CS 329Z 官方投影片" src="${pdfUrl(l.n)}#page=1&view=FitH"></iframe><a class="pdfout" href="${pdfUrl(l.n)}" target="_blank" rel="noopener">投影片來自 Stanford 官方網站 · 沒顯示？在新分頁開啟 ↗</a><div class="slides" id="pdf" hidden></div></div>` : ""}<div class="pdfpane"${WEB ? " hidden" : ""}><div class="slides" id="pdf${WEB ? "-off" : ""}">${Array.from({ length: WEB ? 0 : l.pages }, (_, k) => `<figure data-p="${k + 1}"><img loading="lazy" src="img/lecture${l.n}/p-${k + 1}.jpg" alt="投影片 ${k + 1}"><figcaption>${k + 1}</figcaption></figure>`).join("")}</div></div>
   <div class="drag" id="drag"></div>
   <div class="gcol" id="gcol">
     <div class="top"><a href="#/" class="back">← CS 329Z</a><span class="where">Lecture ${lnum(l.n)}</span><span class="sp"></span>
       <button onclick="openSearch()" title="搜尋（⌘K）" aria-label="搜尋">搜尋 <kbd>⌘K</kbd></button>
       <button id="follow" class="switch" role="switch" aria-checked="${store.get("follow", true)}" title="捲動導讀時，投影片自動翻到對應頁"><i></i>同步投影片</button>
       <button id="textonly" class="hide-sm">${textonly ? "顯示投影片" : "只看導讀"}</button>
-      <a href="slides/lecture${l.n}.pdf" target="_blank" class="hide-sm" title="在新分頁開啟原始 PDF">PDF ↗</a>${themeSwitch()}
+      <a href="${pdfUrl(l.n)}" target="_blank" rel="noopener" class="hide-sm" title="在新分頁開啟原始 PDF">PDF ↗</a>${themeSwitch()}
       <div class="progress" id="prog"></div></div>
     <div class="toc" id="toc"></div>
     <div class="guide" id="guide"><article id="art">
@@ -173,7 +177,7 @@ function reader(n, q) {
   heads.forEach((h, k) => {
     const [a, b] = range(k), c = document.createElement("button");
     c.className = "chip"; c.textContent = a === b ? `投影片 ${a}` : `投影片 ${a}–${b}`;
-    c.onclick = e => { e.stopPropagation(); mark(a, b); cur = 0; go(a); };
+    c.onclick = e => { e.stopPropagation(); if (WEB && narrow()) return window.open(`${pdfUrl(l.n)}#page=${a}`, "_blank", "noopener"); mark(a, b); cur = 0; go(a); };
     h.appendChild(c);
   });
   wrapTerms(art, l.n);
@@ -181,9 +185,10 @@ function reader(n, q) {
   // slides
   const figs = $$("figure", pdf);
   let cur = 0;
-  const mark = (a, b) => figs.forEach((f, k) => f.classList.toggle("in", k + 1 >= a && k + 1 <= b));
+  const mark = (a, b) => WEB || figs.forEach((f, k) => f.classList.toggle("in", k + 1 >= a && k + 1 <= b));
   const go = (p, instant) => {
     p = Math.max(1, Math.min(l.pages, +p)); if (p === cur) return; cur = p;
+    if (WEB) { const v = $("#pdfv"); if (v && !narrow()) v.src = `${pdfUrl(l.n)}#page=${p}&view=FitH`; return; }
     const f = figs[p - 1];
     if (pdf.scrollWidth > pdf.clientWidth + 4) {   // small screens: slides are a horizontal strip
       const left = f.offsetLeft - 12, far = Math.abs(left - pdf.scrollLeft) > 3 * pdf.clientWidth;
@@ -367,6 +372,7 @@ function secIndex() {
   return SECIDX;
 }
 function loadSlides() {
+  if (WEB) { window.SLIDETEXT = {}; return Promise.resolve(); }
   return SLIDES_LOADING ??= new Promise(r => { const s = document.createElement("script"); s.src = "slidetext.js"; s.onload = r; document.head.appendChild(s); });
 }
 function snippet(text, q, w = 60) {

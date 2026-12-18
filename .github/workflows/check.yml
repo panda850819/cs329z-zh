@@ -1,0 +1,34 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JavaScript parses
+        run: node --check app.js
+      - name: build.py compiles
+        run: python3 -m py_compile build.py
+      - name: Content files are well-formed
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          bad = []
+          g = json.loads(Path("glossary_zh.json").read_text())
+          if len(g) < 80: bad.append(f"glossary_zh.json: only {len(g)} entries")
+          for f in sorted(Path("guides").glob("lecture*.md")):
+              s = f.read_text()
+              m = re.match(r"---\n(.*?)\n---\n", s, re.S)
+              if not m: bad.append(f"{f}: no front matter"); continue
+              for k in ("title", "en_title", "unit", "minutes", "takeaway"):
+                  if not re.search(rf"^{k}:", m.group(1), re.M): bad.append(f"{f}: missing {k}")
+              if not re.search(r'^## .+\{[^}]*slides="\d+(-\d+)?"', s, re.M): bad.append(f"{f}: no section with slides=")
+          for f in sorted(Path("concepts_zh").glob("*.md")):
+              if not f.read_text().startswith("---\n"): bad.append(f"{f}: no front matter")
+          print("\n".join(bad) or f"ok: {len(list(Path('guides').glob('lecture*.md')))} guides, {len(list(Path('concepts_zh').glob('*.md')))} concepts, {len(g)} glossary entries")
+          sys.exit(1 if bad else 0)
+          PY
