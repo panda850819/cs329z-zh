@@ -2,6 +2,8 @@
 
 Stanford CS 329Z（AI 代理人）的繁體中文陪讀網站：左邊是官方投影片，右邊是對齊頁碼的中文導讀。
 
+**線上閱讀：<https://panda850819.github.io/cs329z-zh/>**
+
 非官方、與 Stanford 無關。內容改編自社群 wiki [bohr109/cs329z-learning-notes](https://github.com/bohr109/cs329z-learning-notes)。
 
 ## 裡面有什麼
@@ -30,7 +32,18 @@ python3 -m http.server 8000 --directory site --bind 127.0.0.1
 
 ## 投影片
 
-投影片版權屬 Stanford CS 329Z 課程，**不放在這個 repo 裡**。`build.py` 會從[官方課程網站](https://cs329z.stanford.edu/)下載 PDF 到 `slides/`，再轉成圖片放進 `site/`；這兩個資料夾都不進版控。
+投影片版權屬 Stanford CS 329Z 課程，**不放在這個 repo 裡，線上網站也不放**。
+
+- **線上網站**：左邊直接嵌入 Stanford 官網上的 PDF，由瀏覽器內建的 PDF 檢視器顯示，讀到哪一節就翻到對應頁。手機瀏覽器多半不支援內嵌 PDF，會改成點頁碼在新分頁開啟。
+- **本機**：`build.py` 會從[官方課程網站](https://cs329z.stanford.edu/)下載 PDF 到 `slides/`，再轉成圖片放進 `site/`，可以看投影片縮圖、搜尋投影片文字。這些資料夾都不進版控。
+
+## 更新線上網站
+
+```sh
+python3 build.py --web      # 產生 dist/：不含任何投影片檔案
+```
+
+把 `dist/` 的內容推到 `gh-pages` 分支，GitHub Pages 就會更新。
 
 ## 檔案結構
 
