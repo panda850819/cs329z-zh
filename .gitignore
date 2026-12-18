@@ -1,0 +1,7 @@
+# built or downloaded at build time — not ours to redistribute
+slides/
+slidetext/
+site/
+.cache/
+__pycache__/
+.DS_Store
