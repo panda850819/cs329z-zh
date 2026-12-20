@@ -188,7 +188,8 @@ function reader(n, q) {
   const mark = (a, b) => WEB || figs.forEach((f, k) => f.classList.toggle("in", k + 1 >= a && k + 1 <= b));
   const go = (p, instant) => {
     p = Math.max(1, Math.min(l.pages, +p)); if (p === cur) return; cur = p;
-    if (WEB) { const v = $("#pdfv"); if (v && !narrow()) v.src = `${pdfUrl(l.n)}#page=${p}&view=FitH`; return; }
+    // Chrome and Safari's PDF viewers ignore a #page change on a loaded iframe, so swap in a fresh one (the PDF comes from cache)
+    if (WEB) { const v = $("#pdfv"); if (v && !narrow()) { const w = v.cloneNode(); w.src = `${pdfUrl(l.n)}#page=${p}&view=FitH`; v.replaceWith(w); } return; }
     const f = figs[p - 1];
     if (pdf.scrollWidth > pdf.clientWidth + 4) {   // small screens: slides are a horizontal strip
       const left = f.offsetLeft - 12, far = Math.abs(left - pdf.scrollLeft) > 3 * pdf.clientWidth;
@@ -309,7 +310,7 @@ function reader(n, q) {
     else if (startSec >= 0 && heads[startSec]) guide.scrollTop = heads[startSec].offsetTop - padTop();
     guide.style.scrollBehavior = "";
     onScroll();
-    if (P.p) { clearTimeout(t); cur = 0; go(+P.p, true); const f = figs[+P.p - 1]; f.classList.add("flash"); }
+    if (P.p) { clearTimeout(t); cur = 0; go(+P.p, true); figs[+P.p - 1]?.classList.add("flash"); }
     else if (startSec >= 0 && heads[startSec]) { clearTimeout(t); go(range(startSec)[0], true); }
   });
 
