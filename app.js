@@ -146,7 +146,7 @@ function reader(n, q) {
   <div class="gcol" id="gcol">
     <div class="top"><a href="#/" class="back">← CS 329Z</a><span class="where">Lecture ${lnum(l.n)}</span><span class="sp"></span>
       <button onclick="openSearch()" title="搜尋（⌘K）" aria-label="搜尋">搜尋 <kbd>⌘K</kbd></button>
-      <button id="follow" class="switch" role="switch" aria-checked="${store.get("follow", true)}" title="捲動導讀時，投影片自動翻到對應頁"><i></i>同步投影片</button>
+      ${WEB ? "" : `<button id="follow" class="switch" role="switch" aria-checked="${store.get("follow", true)}" title="捲動導讀時，投影片自動翻到對應頁"><i></i>同步投影片</button>`}
       <button id="textonly" class="hide-sm">${textonly ? "顯示投影片" : "只看導讀"}</button>
       <a href="${pdfUrl(l.n)}" target="_blank" rel="noopener" class="hide-sm" title="在新分頁開啟原始 PDF">PDF ↗</a>${themeSwitch()}
       <div class="progress" id="prog"></div></div>
@@ -177,6 +177,7 @@ function reader(n, q) {
   heads.forEach((h, k) => {
     const [a, b] = range(k), c = document.createElement("button");
     c.className = "chip"; c.textContent = a === b ? `投影片 ${a}` : `投影片 ${a}–${b}`;
+    if (WEB) c.title = `左邊翻到第 ${a} 頁（重新載入投影片，約需數十秒）`;
     c.onclick = e => { e.stopPropagation(); if (WEB && narrow()) return window.open(`${pdfUrl(l.n)}#page=${a}`, "_blank", "noopener"); mark(a, b); cur = 0; go(a); };
     h.appendChild(c);
   });
@@ -188,7 +189,8 @@ function reader(n, q) {
   const mark = (a, b) => WEB || figs.forEach((f, k) => f.classList.toggle("in", k + 1 >= a && k + 1 <= b));
   const go = (p, instant) => {
     p = Math.max(1, Math.min(l.pages, +p)); if (p === cur) return; cur = p;
-    if (WEB) { const v = $("#pdfv"); if (v && !narrow()) v.src = `${pdfUrl(l.n)}#page=${p}&view=FitH`; return; }
+    // Chrome and Safari's PDF viewers ignore a #page change on a loaded iframe, so swap in a fresh one (the PDF comes from cache)
+    if (WEB) { const v = $("#pdfv"); if (v && !narrow()) { const w = v.cloneNode(); w.src = `${pdfUrl(l.n)}#page=${p}&view=FitH`; v.replaceWith(w); } return; }
     const f = figs[p - 1];
     if (pdf.scrollWidth > pdf.clientWidth + 4) {   // small screens: slides are a horizontal strip
       const left = f.offsetLeft - 12, far = Math.abs(left - pdf.scrollLeft) > 3 * pdf.clientWidth;
@@ -215,7 +217,7 @@ function reader(n, q) {
     $$("ol a", toc).forEach(a => a.onclick = e => {
       e.preventDefault(); const k = +a.dataset.i;
       guide.scrollTo({ top: heads[k].offsetTop - padTop(), behavior: "smooth" });
-      mark(...range(k)); cur = 0; go(range(k)[0]);
+      if (!WEB) { mark(...range(k)); cur = 0; go(range(k)[0]); }
       if (!tocWide()) { tocNarrowOpen = false; renderToc(); onScroll(); }
     });
   };
@@ -281,7 +283,8 @@ function reader(n, q) {
     if (idx >= 0) mark(...range(idx));
     store.set("last", { n: l.n, sec: idx });
     clearTimeout(t);
-    if (store.get("follow", true) && idx >= 0) t = setTimeout(() => go(range(idx)[0]), 200);
+    // public build: every page change reloads Stanford's whole PDF, so the slides move only on a slide-range click
+    if (!WEB && store.get("follow", true) && idx >= 0) t = setTimeout(() => go(range(idx)[0]), 200);
   }
   guide.addEventListener("scroll", onScroll);
   renderToc(); renderNotes();
@@ -309,11 +312,11 @@ function reader(n, q) {
     else if (startSec >= 0 && heads[startSec]) guide.scrollTop = heads[startSec].offsetTop - padTop();
     guide.style.scrollBehavior = "";
     onScroll();
-    if (P.p) { clearTimeout(t); cur = 0; go(+P.p, true); const f = figs[+P.p - 1]; f.classList.add("flash"); }
+    if (P.p) { clearTimeout(t); cur = 0; go(+P.p, true); figs[+P.p - 1]?.classList.add("flash"); }
     else if (startSec >= 0 && heads[startSec]) { clearTimeout(t); go(range(startSec)[0], true); }
   });
 
-  $("#follow").onclick = e => { const v = !store.get("follow", true); store.set("follow", v); e.currentTarget.setAttribute("aria-checked", v); };
+  if (!WEB) $("#follow").onclick = e => { const v = !store.get("follow", true); store.set("follow", v); e.currentTarget.setAttribute("aria-checked", v); };
   $("#textonly").onclick = () => { store.set("textonly", !store.get("textonly", false)); route(); };
   $("#mark").onclick = () => {
     const s = readSet(); s.has(l.n) ? s.delete(l.n) : s.add(l.n); store.set("read", [...s]);
