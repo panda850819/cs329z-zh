@@ -40,7 +40,7 @@ mark{background:var(--hl);color:inherit;border-radius:2px}
 .card .meta b{display:block;color:var(--acc);font-weight:500}
 
 /* ---------- reader ---------- */
-.reader{display:grid;grid-template-columns:var(--split,58%) 6px 1fr;height:100vh}
+.reader{display:grid;grid-template-columns:var(--split,58%) 6px minmax(0,1fr);height:100vh;overflow:hidden}
 .reader.textonly{grid-template-columns:0 0 1fr}
 .pdfpane{background:var(--pdf);position:relative;overflow:hidden}
 .slides{height:100%;overflow-y:auto;padding:18px 22px 60vh}
@@ -442,3 +442,14 @@ html[data-theme=white] .slides figure:not(.in){box-shadow:0 0 0 1px var(--line)}
 .pdfout:hover{color:var(--acc)}
 .reader.textonly .pdfpane.web{display:none}
 @media (max-width:760px){.pdfpane.web{display:none}}
+
+/* while dragging the divider the PDF iframe must not swallow pointer events */
+.reader.dragging iframe{pointer-events:none}
+.reader.dragging{cursor:col-resize;user-select:none}
+.drag{touch-action:none}
+
+/* reader top bar follows the guide column's own width, not the window's */
+.gcol{container-type:inline-size;container-name:gcol}
+.top .where{white-space:nowrap}
+@container gcol (max-width:620px){.top .hide-sm{display:none}}
+@container gcol (max-width:460px){.top #follow{font-size:0;gap:0}.top #follow i{margin:0}.top kbd{display:none}.top .where{display:none}}

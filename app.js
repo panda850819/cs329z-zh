@@ -140,7 +140,7 @@ function reader(n, q) {
   document.title = l.title + " · CS 329Z";
   const i = L.indexOf(l), prev = L[i - 1], next = L[i + 1], read = readSet();
   const textonly = store.get("textonly", false);
-  app.innerHTML = `<div class="reader ${textonly ? "textonly" : ""}" style="--split:${store.get("split", 58)}%">
+  app.innerHTML = `<div class="reader ${textonly ? "textonly" : ""}" style="--split:${Math.max(25, Math.min(store.get("split", 58), 100 * (innerWidth - 360) / innerWidth, 80))}%">
   ${WEB ? `<div class="pdfpane web"><iframe id="pdfv" title="Stanford CS 329Z 官方投影片" src="${pdfUrl(l.n)}#page=1&view=FitH"></iframe><a class="pdfout" href="${pdfUrl(l.n)}" target="_blank" rel="noopener">投影片來自 Stanford 官方網站 · 沒顯示？在新分頁開啟 ↗</a><div class="slides" id="pdf" hidden></div></div>` : ""}<div class="pdfpane"${WEB ? " hidden" : ""}><div class="slides" id="pdf${WEB ? "-off" : ""}">${Array.from({ length: WEB ? 0 : l.pages }, (_, k) => `<figure data-p="${k + 1}"><img loading="lazy" src="img/lecture${l.n}/p-${k + 1}.jpg" alt="投影片 ${k + 1}"><figcaption>${k + 1}</figcaption></figure>`).join("")}</div></div>
   <div class="drag" id="drag"></div>
   <div class="gcol" id="gcol">
@@ -319,11 +319,20 @@ function reader(n, q) {
     const s = readSet(); s.has(l.n) ? s.delete(l.n) : s.add(l.n); store.set("read", [...s]);
     if (s.has(l.n) && next) location.hash = `#/l/${next.n}`; else route();
   };
-  $("#drag").onmousedown = e => {
-    e.preventDefault();
-    const mv = ev => { const v = Math.min(80, Math.max(25, 100 * ev.clientX / innerWidth)); root.style.setProperty("--split", v + "%"); store.set("split", v); };
-    const up = () => { removeEventListener("mousemove", mv); removeEventListener("mouseup", up); renderToc(); onScroll(); };
-    addEventListener("mousemove", mv); addEventListener("mouseup", up);
+  // drag the divider. Pointer capture keeps the drag alive over the PDF iframe, and the guide keeps >= 360px
+  const drag = $("#drag");
+  drag.onpointerdown = e => {
+    e.preventDefault(); try { drag.setPointerCapture(e.pointerId); } catch {} root.classList.add("dragging");
+    const mv = ev => {
+      const max = Math.min(80, 100 * (innerWidth - 360) / innerWidth);
+      const v = Math.max(25, Math.min(max, 100 * ev.clientX / innerWidth));
+      root.style.setProperty("--split", v + "%"); store.set("split", v);
+    };
+    const up = () => {
+      drag.removeEventListener("pointermove", mv); drag.removeEventListener("pointerup", up); drag.removeEventListener("pointercancel", up);
+      root.classList.remove("dragging"); renderToc(); onScroll();
+    };
+    drag.addEventListener("pointermove", mv); drag.addEventListener("pointerup", up); drag.addEventListener("pointercancel", up);
   };
 }
 // highlight a quote that may span several text nodes (e.g. across a wrapped term)
